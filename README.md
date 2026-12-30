@@ -43,9 +43,9 @@ The study fitted a separate model for each dataset. Fitting, labeled validation 
 | `validation.parquet` | 23 WSIs, 245,734 patches | 1,000 tiles, 15 patients, 64,000 patches | Select scoring directions and weights using validation labels. |
 | `evaluation.parquet` | 71 WSIs, 884,079 patches | 5,032 tiles, 89 patients, 322,048 patches | Apply the frozen rules and measure performance. |
 
-**Model selection.** On C16, preliminary rankings by normalized error (N) on the labeled validation set informed the fixed three-epoch schedule. On TCT, epoch 15 had the lowest mean negative log-likelihood (NLL) on the internal holdout. Training and holdout coordinates do not overlap, but their source images can be shared (Sections 2.4 and 2.6.1; Supplement S1.3).
+**Model selection.** On C16, preliminary rankings by normalized error (N) on the labeled validation set informed the fixed three-epoch schedule. On TCT, epoch 15 had the lowest mean negative log-likelihood (NLL) on the internal holdout. Training and holdout coordinates do not overlap, but their source images can be shared (Sections 2.4 and 2.6.1).
 
-**Score selection.** With predictions fixed, the study chose each rule separately on the corresponding labeled validation set. It maximized pooled positive-patch recall at 10% per image (R10), breaking ties by R20, then R30. Supplement S1.4 gives the candidate grids and further tie rules. The same selected directions and weights were then used at every evaluation budget. The scoring module does not select them.
+**Score selection.** With predictions fixed, the study chose each rule separately on the corresponding labeled validation set. It maximized pooled positive-patch recall at 10% per image (R10), breaking ties by R20, then R30. Appendix A.3 gives the candidate grids and further tie rules. The same selected directions and weights were then used at every evaluation budget. The scoring module does not select them.
 
 **Final evaluation.** For a new comparison, finish all choices on validation before opening the evaluation outcomes. Rank every image separately using only its readouts and coordinates. Use evaluation labels and region links to measure the resulting lists, not to adjust the rules. The paper identifies the two additional EV-versus-N comparisons as exploratory analyses after inspection of evaluation results (Section 2.6.3), not as score selection.
 
@@ -79,7 +79,7 @@ Each `validation.parquet` or `evaluation.parquet` row has the three key columns 
 
 A patch is positive if the union of abnormal annotations covers more than 30% of the patch **or** the patch covers more than 30% of any one region. Zero overlap is negative. Other overlaps are partial. Keep partial patches in the ranked list: they use slots but do not count as hits or enter positive–negative AUROC pairs. For within-image AUROC, use directed scores before coordinate tie-breaking (Section 2.5.3).
 
-`regions.parquet` contains **evaluation only**. Each row links a patch key to `region_id` when the intersection exceeds 30% of the smaller of the patch and region areas. Regions are metastatic connected components on C16 and abnormal-cell boxes on TCT. A patch can link to multiple regions. A patch positive only through the union criterion may have no link, so use `label` for patch hits. Join the selected patch keys to the links and count unique `(image_id, region_id)` pairs and distinct linked images. For the region coverage rate, divide by the number of distinct pairs in the full link file (Supplement S3).
+`regions.parquet` contains **evaluation only**. Each row links a patch key to `region_id` when the intersection exceeds 30% of the smaller of the patch and region areas. Regions are metastatic connected components on C16 and abnormal-cell boxes on TCT. A patch can link to multiple regions. A patch positive only through the union criterion may have no link, so use `label` for patch hits. Join the selected patch keys to the links and count unique `(image_id, region_id)` pairs and distinct linked images. For the region coverage rate, divide by the number of distinct pairs in the full link file (Appendix A.5).
 
 ## Use the model with your own parameters
 
@@ -96,9 +96,18 @@ measurements = patch_readouts(model, rgb)
 print({name: tuple(values.shape) for name, values in measurements.items()})
 ```
 
-Use float32 RGB values in [0, 1] (divide 8-bit pixels by 255). `model(rgb, visible)` takes a boolean mask of shape `(batch, 64)` with 16 true entries per patch and returns predicted means, raw log variances and targets for 48 blocks. `models.gaussian_nll` implements Equation 7. For inference, the four fixed masks in Supplement S1.2 make every block visible once and a target three times. `model.eval()` sets PyTorch inference behavior for either split; it does not load any data.
+Use float32 RGB values in [0, 1] (divide 8-bit pixels by 255). `model(rgb, visible)` takes a boolean mask of shape `(batch, 64)` with 16 true entries per patch and returns predicted means, raw log variances and targets for 48 blocks. `models.gaussian_nll` implements Equation 7. For inference, the four fixed masks in Appendix A.2 make every block visible once and a target three times. `model.eval()` sets PyTorch inference behavior for either split; it does not load any data.
 
 The RGB encoder sees only visible blocks. The frequency-band energy summary (FBES) filters the **full patch** before pooling energies at visible positions, so masked pixels can influence the summary. Small numerical differences can arise from floating-point reduction order. For comparisons on the study predictions, use the supplied readouts directly.
+
+## Training summary and archived replicate tables
+
+All models used Adam (`lr = 0.001`, batch size `16`). Joint and staged FBES-MAE runs used seeds `2026`, `2027` and `2028`. The joint runs used epoch 3 on C16 and epoch 15 on TCT. All staged runs used epoch 15 of each stage.
+
+For the single-seed runs (`2026`), the selected epochs (C16/TCT) were 11/14 for AE, 15/15 for MemAE and 3/14 for the no-FBES control. Selection used the lowest internal holdout NLL except for the fixed three epochs of the C16 control.
+
+The repository provides the FBES-MAE architecture, data splits, within-image scoring code and patch readouts from the primary joint models (seed `2026`). It includes no training scripts or trained weights.
+See [TRAINING_AND_REPLICATES.md](TRAINING_AND_REPLICATES.md) for training settings, per-seed differences, raw hit counts at four budgets and all within-model comparisons for the no-FBES control.
 
 ## Source data and attribution
 
