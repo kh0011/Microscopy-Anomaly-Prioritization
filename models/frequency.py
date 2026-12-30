@@ -1,4 +1,4 @@
-"""Frequency-band energy summary for FBES-MAE (Supplement S1.1)."""
+"""Frequency-band energy summary for FBES-MAE (Appendix A.1)."""
 
 import math
 

@@ -1,4 +1,4 @@
-"""Visible positions on the row-major 8 by 8 block grid (Supplement S1.2)."""
+"""Visible positions on the row-major 8 by 8 block grid (Appendix A.2)."""
 
 import torch
 
